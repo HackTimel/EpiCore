@@ -1,86 +1,154 @@
 # Shared BNPL Credit Registry on Kaspa
 
-Buy-now-pay-later providers (Klarna, Oney, Alma…) each see only their own credits, so a person can
-stack loans across providers. This project records every BNPL credit on the Kaspa blockchain
-(testnet-10) under an anonymous ID, so any provider can check a person's **total** BNPL debt before
-granting a new one. An AI computes a personal limit from income and expenses; a credit is accepted
-only if `total + new amount ≤ limit`, with a clear explanation.
+Competing "buy now, pay later" providers (Klarna, Oney, Alma…) record every BNPL credit on Kaspa,
+**encrypted per person**. Before granting a new one, a provider reads the customer's real BNPL history
+across all providers. **Transparent rules decide; AI explains.**
+
+Hackathon "Build AI on Kaspa" — EPITA × Kaspa, 28 November 2026. Network: **Kaspa testnet-10**.
 
 ## Problem
 
-A customer can take "pay in installments" credits from several providers **on the same day**, because none
-of them sees what the others have already granted. The FICP (French credit-incident register) does not
-cover this: it only lists repayment *incidents*. Over-indebtedness stays invisible until the first missed
-payment. A national "positive" credit register was struck down by the Conseil constitutionnel in 2014
-(decision 2014-690 DC) as a disproportionate privacy intrusion, so the fix cannot be a central database.
+Since 20 November 2026 (EU directive 2023/2225), BNPL is legally consumer credit in France: providers must
+check the customer's creditworthiness. But a customer can take "pay in installments" credits from several
+providers **on the same day**, because none of them sees what the others have granted:
 
-## Decision rules (validated)
+- the **FICP** (Banque de France) only lists repayment *incidents*, not ongoing credits;
+- even open banking does not show a credit granted yesterday elsewhere (no installment debited yet);
+- a national "positive" credit register was struck down by the Conseil constitutionnel in 2014
+  (decision 2014-690 DC) as a disproportionate privacy intrusion, so the fix cannot be a central database.
 
-1. FICP-registered → refused immediately, no computation.
-2. Monthly remainder = median of all declared incomes − mean of all declared expenses (history on Kaspa + today).
-3. Accepted if remainder ≥ (installments due next month on existing BNPL + new installment) × 1.10.
-4. Declarations differing by > 15 % from the person's previous ones are flagged as incoherent (shown, not blocking).
-5. AI (Claude) explains the decision and the alternatives; it never decides.
+Result: providers rely on what the customer declares, and over-indebtedness stays invisible until the
+first missed payment.
 
-Full specification and team task split: [`docs/TASKS.md`](docs/TASKS.md).
+## How it works
 
-## Status
+```mermaid
+flowchart LR
+    A[Customer at checkout<br/>declares income & expenses] --> B{FICP?}
+    B -- registered --> R[Refused]
+    B -- no --> C[Read history on Kaspa<br/>decrypt with identity-derived key]
+    C --> D[Rule engine<br/>median income − mean expenses<br/>vs dues next month +10%]
+    D --> E[AI explains the decision<br/>+ alternatives]
+    E -- accepted --> F[Encrypted record written<br/>to Kaspa]
+```
 
-- ✅ Registry v1: write/read payloads on testnet-10, local cache, retries (37 tests, 88 % coverage).
-- 🚧 Registry v2 (per-person AES-256-GCM encryption), decision engine, AI explainer, Streamlit demo.
-- 🔭 Roadmap: on-chain enforcement with a Kaspa covenant (`CreditLine`: a credit only passes if the rule
-  holds, checked by the network itself) and a per-person UTXO so two simultaneous credits conflict.
+### Decision rules (`solvency.py`)
 
-## Structure
+1. **FICP-registered → refused immediately**, no computation.
+2. **Monthly remainder** = *median* of all declared incomes − *mean* of all declared expenses
+   (all previous declarations on Kaspa + today's). The median neutralises a one-off inflated salary.
+3. **Due next month** = installments of existing BNPL (all providers) due in the coming month
+   + the new installment (the first installment is paid at purchase).
+4. **Accepted if remainder ≥ due next month × 1.10** (10 % safety margin).
+5. Declarations differing by **> 15 %** from the person's previous ones are **flagged** (shown, not blocking).
+6. When refused, the engine computes **exact alternatives** (maximum amount accepted in 3x and 4x).
 
-| Path | Role |
-|---|---|
-| `registry.py` | Kaspa read/write: `record_credit(anon_id, amount, provider)`, `get_total(anon_id)`, `compute_anon_id(...)` |
-| `solvency.py` | AI limit + accept/reject decision (step 2) |
-| `app.py` | Streamlit demo UI (step 3) |
-| `profiles/` | Fake bank statements: `student.csv`, `employee.csv`, `overextended.csv` |
-| `tests/` | pytest suite (network mocked) |
+All amounts are integer cents; every rounding goes in the prudent direction.
 
-## Setup
+### Privacy by design (our answer to the 2014 decision)
+
+- **No central database**: records live on Kaspa; no provider owns or can edit the registry.
+- **Per-person encryption**: each record is encrypted with **AES-256-GCM** under a key
+  `HMAC(consortium secret, "key" | normalised identity)`. The key is **never stored**: a provider can only
+  read someone's records when that person is present and gives their identity for a credit request.
+  Nobody can browse the registry or list indebted people.
+- **What the chain sees**: an anonymous ID (`HMAC(secret, "id" | identity)`) and ciphertext. No name, no
+  amount, no provider. The anonymous ID is GCM associated data, so a record cannot be re-filed under someone else.
+- **Data minimisation**: BNPL only; the FICP is queried by each provider directly and never stored here.
+
+### AI that explains, never decides (`explainer.py`)
+
+Creditworthiness assessment is a *high-risk* AI use under the EU AI Act, and the consumer-credit directive
+grants a right to an explanation. So the decision is a transparent rule, and **Claude** (`claude-opus-5-5`)
+only turns the computed figures into a clear explanation with the alternatives. Only figures are sent
+(no identity, no anonymous ID, no competitor name). If Claude is unavailable, a deterministic FR/EN
+explanation is used, so the demo never breaks.
+
+### Why Kaspa
+
+- **Neutral between competitors**: proof-of-work, so no provider can buy control of the shared registry.
+- **Fast enough for checkout**: ~10 blocks per second (Bitcoin: one block every 10 minutes).
+- **UTXO + GHOSTDAG**: lets us make two simultaneous credits for the same person conflict as a double spend
+  (roadmap), the attack no off-chain check can stop.
+- **Covenants and ZK verification** are already in the Kaspa SDK: next step is enforcing the rule on L1.
+
+## Demo
 
 ```powershell
 conda activate kaspa
 pip install -r requirements.txt
-copy .env.example .env   # then fill KASPA_PRIVATE_KEY and ANON_ID_SECRET
-python registry.py address   # prints the registry address -> fund it with a testnet-10 faucet
-python -m pytest --cov=registry
+copy .env.example .env        # fill KASPA_PRIVATE_KEY and ANON_ID_SECRET (shared privately by the team)
+python seed.py --offline      # past credits of the demo customers (use `python seed.py` once funded)
+streamlit run app.py
 ```
+
+| Customer | Situation | Result |
+|---|---|---|
+| Léa | Student, no BNPL, €700 income / €600 expenses, asks €120 in 3x | ✅ Accepted (€450 would be refused, with alternatives) |
+| Tom | Employee, one Alma BNPL running, asks €500 in 4x | ✅ Accepted |
+| Karim | 3 BNPL this month (Klarna, Oney, Alma), declares €2,100 instead of €1,500 | ❌ Refused + incoherence flagged + alternatives |
+| Julie | Registered in the FICP | ❌ Refused immediately |
+
+In the sidebar, change a declared salary to see the incoherence detection; open
+*"What the blockchain sees"* to check that only ciphertext is public.
+
+**Offline mode**: until the registry wallet is funded with testnet KAS, records are encrypted exactly as on
+Kaspa but kept in the local cache. `python registry.py address` prints the address to fund with a
+testnet-10 faucet; then run `python seed.py` and untick *Offline mode* to write real transactions.
+
+## Project structure
+
+| Path | Role |
+|---|---|
+| `models.py` | Shared data contract (identity, credit entry, request, decision) |
+| `registry.py` | Kaspa registry: encryption, write via SDK, read via REST indexer, local cache |
+| `solvency.py` | Rule engine (pure, deterministic) |
+| `explainer.py` | AI explanation (Claude) with deterministic fallback |
+| `ficp.py` | Simulated FICP lookup (`data/ficp_mock.json`) |
+| `demo_profiles.py`, `profiles/` | Fictional demo customers |
+| `seed.py` | Writes the demo customers' past credits |
+| `checkout.py`, `app.py` | Checkout flow and Streamlit demo |
+| `tests/` | 87 pytest tests, network and AI mocked |
+| `docs/TASKS.md` | Full specification and team task split |
+
+```powershell
+python -m pytest --cov=. --cov-report=term-missing
+```
+
+Coverage: models 100 %, solvency 98 %, registry 97 %, explainer 87 %, checkout / profiles / FICP / seed 100 %.
 
 ## Design choices
 
-1. **Data in the transaction payload.** Each credit is a self-send transaction (registry address →
-   itself) carrying a compact JSON payload (`app`, `v`, `id`, `amt`, `p`, `ts`, ~150 bytes). Self-send keeps
-   the cost to the network fee only, and the payload is immutable and timestamped by the blockchain.
-2. **Amounts in integer cents.** No floating-point rounding on financial data.
-3. **Versioned, tagged payloads.** `app="bnpl-reg"` + `v=1` let readers ignore unrelated
-   transactions and let the format evolve without breaking old records.
-4. **Anonymous ID = HMAC-SHA256(secret, name|birth date|ID number).** A bare SHA-256 can be
-   recomputed by anyone who knows a person's identity, then looked up on the public chain. A keyed
-   hash with a consortium secret (held only by providers) prevents this. Inputs are normalized
-   (case, accents, spaces) so the same person always gets the same ID. No personal data goes on-chain.
-5. **Write with the SDK, read with the indexer.** The Kaspa node RPC only exposes *unspent* outputs,
-   not an address's transaction history or payloads. We read history from the public Kaspa REST
-   indexer (`api-tn10.kaspa.org`), keeping only accepted transactions.
-6. **Local cache as a safety net.** Each recorded credit is also stored in `.registry_cache.json`, and
-   merged with chain data by transaction id (no double counting). It covers indexer lag right after
-   a write, and indexer outages during the demo.
-7. **Public Resolver with retries.** The SDK `Resolver` picks a random public node. Some hang, so every
-   call has a timeout and is retried on a fresh node.
-8. **One registry key for the demo.** All providers write through a single funded wallet and the
-   provider name is in the payload. In production each provider would sign with its own key.
-9. **No secrets in code.** Keys come from `.env` (git-ignored); `.env.example` documents them.
-10. **Testable by design.** The writer/reader are injected interfaces, so the tests run offline
-    with fakes (37 tests, 88% coverage of `registry.py`).
+1. **Self-send transaction with payload**: each credit is a transaction from the registry address to itself
+   carrying ~250 bytes of encrypted JSON. Cost = network fee only; the record is immutable and timestamped.
+2. **Write with the SDK, read with the indexer**: the Kaspa node RPC only exposes unspent outputs, not an
+   address's history, so history is read from the public REST indexer (`api-tn10.kaspa.org`).
+3. **Local cache (ciphertext only)** merged with chain data by transaction id: covers indexer lag and
+   outages during the demo, without ever storing cleartext.
+4. **Public Resolver with timeouts and retries**: some public nodes hang, so every call is retried on a fresh node.
+5. **Rules, not a model, decide**: reproducible, auditable, legally explainable; the AI only explains.
+6. **Integer cents and prudent rounding** everywhere (median floored, mean and dues rounded up).
+7. **Versioned, tagged payloads** (`app="bnpl-reg"`, `v=2`): unrelated transactions are ignored and the
+   format can evolve.
+8. **No secrets in code**: keys come from `.env` (git-ignored); `.env.example` documents them.
+9. **Testable by design**: network, clock and AI are injected, so the whole logic is tested offline.
 
 ## Known limitations
 
-- Credits are only added: repayments and closures are not recorded yet (the total only grows).
-- The amount is public on-chain (linked to a pseudonymous ID, not to a person).
-- Reading depends on a public indexer; production would run its own Kaspa node + indexer.
-- Anyone can write a payload with the registry tag; production should only trust records signed by
-  known provider addresses.
+- A customer who lies **consistently** to every provider is not detected; we detect *inconsistencies*.
+- First request: no history to compare declarations with.
+- The consortium secret is critical: if it leaks *and* someone knows a person's identity, that person's
+  records can be read. It must be protected and rotated.
+- The number of records per anonymous ID is visible on-chain (not their content).
+- Right to be forgotten on an immutable ledger remains an open question.
+- Demo shortcut: one registry key for all providers. Production: one key per provider, and only records
+  signed by known provider addresses are trusted.
+- Repayments are derived from the installment schedule; early repayments and defaults are not recorded.
+- Reading relies on a public indexer; production would run its own Kaspa node and indexer.
+
+## Roadmap
+
+- **Concurrent-credit protection**: one UTXO "token" per person that every new credit must spend, so two
+  simultaneous credits become a double spend and GHOSTDAG accepts only one.
+- **Covenant enforcement**: a Kaspa covenant that rejects any credit breaking the rule, checked by the network.
+- **ZK proof**: the customer proves "my remainder covers the installment" without revealing the figures.
