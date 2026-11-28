@@ -12,7 +12,7 @@ import sys
 from demo_profiles import Profile, load_profiles
 from registry import OfflineWriter, get_history, record_credit
 
-DEFAULT_EXPLORER = "https://explorer-tn10.kaspa.org/txs/"
+DEFAULT_EXPLORER = "https://tn10.kaspa.stream/transactions/"
 
 
 def seed(profiles: dict[str, Profile], writer=None, reader=None, cache=None, secret=None) -> list[tuple[str, str]]:
