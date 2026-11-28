@@ -1,0 +1,20 @@
+# Secrets
+.env
+*.key
+
+# Local registry cache (contains anon IDs)
+.registry_cache.json
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

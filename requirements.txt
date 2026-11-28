@@ -1,0 +1,6 @@
+kaspa==2.1.0
+requests
+python-dotenv
+streamlit
+pytest
+pytest-cov
