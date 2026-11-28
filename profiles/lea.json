@@ -1,0 +1,7 @@
+{
+  "label": "Léa — student, first BNPL",
+  "identity": {"full_name": "Léa Martin", "birth_date": "2005-03-02", "id_number": "LM0503021"},
+  "history": [],
+  "demo_request": {"provider": "Klarna", "amount_eur": "120.00", "installments": 3,
+                   "declared_income_eur": "700.00", "declared_expenses_eur": "600.00"}
+}

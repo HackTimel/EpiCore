@@ -1,0 +1,10 @@
+{
+  "label": "Tom — employee, one BNPL running",
+  "identity": {"full_name": "Tom Bernard", "birth_date": "1994-07-19", "id_number": "TB9407192"},
+  "history": [
+    {"provider": "Alma", "amount_eur": "300.00", "installments": 4, "days_ago": 20,
+     "declared_income_eur": "2450.00", "declared_expenses_eur": "1300.00"}
+  ],
+  "demo_request": {"provider": "Oney", "amount_eur": "500.00", "installments": 4,
+                   "declared_income_eur": "2450.00", "declared_expenses_eur": "1314.00"}
+}

@@ -1,0 +1,14 @@
+{
+  "label": "Karim — 3 BNPL this month, inflates his salary",
+  "identity": {"full_name": "Karim Haddad", "birth_date": "1998-11-05", "id_number": "KH9811053"},
+  "history": [
+    {"provider": "Klarna", "amount_eur": "267.00", "installments": 3, "days_ago": 25,
+     "declared_income_eur": "1500.00", "declared_expenses_eur": "1074.00"},
+    {"provider": "Oney", "amount_eur": "360.00", "installments": 3, "days_ago": 15,
+     "declared_income_eur": "1500.00", "declared_expenses_eur": "1074.00"},
+    {"provider": "Alma", "amount_eur": "198.00", "installments": 3, "days_ago": 5,
+     "declared_income_eur": "1500.00", "declared_expenses_eur": "1074.00"}
+  ],
+  "demo_request": {"provider": "Oney", "amount_eur": "600.00", "installments": 3,
+                   "declared_income_eur": "2100.00", "declared_expenses_eur": "1074.00"}
+}
