@@ -5,3 +5,4 @@ streamlit
 pytest
 pytest-cov
 cryptography
+anthropic
