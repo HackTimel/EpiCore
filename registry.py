@@ -42,6 +42,8 @@ HTTP_TIMEOUT_S = 20
 CONNECT_TIMEOUT_S = 15
 RPC_TIMEOUT_S = 30
 MAX_ATTEMPTS = 5
+VISIBILITY_POLLS = 20
+VISIBILITY_POLL_S = 0.5
 
 
 @dataclass(frozen=True)
@@ -215,6 +217,17 @@ class OfflineWriter:
         return "offline-" + hashlib.sha256(payload).hexdigest()[:16]
 
 
+SELF_OUTPUT_SOMPI = 10 * 10**8  # 10 TKAS sent back to the registry address itself
+
+
+def _pending_transactions(built: dict) -> list:
+    # With a single UTXO and no output the SDK builds nothing: fail loudly instead of returning no txid.
+    transactions = built["transactions"]
+    if not transactions:
+        raise RuntimeError(f"No transaction built: {built.get('summary')}")
+    return transactions
+
+
 class KaspaWriter:
     """Signs and submits a self-send transaction whose payload is the encrypted record."""
 
@@ -238,8 +251,20 @@ class KaspaWriter:
                 logger.warning("Submit attempt %d/%d failed: %r", attempt, MAX_ATTEMPTS, exc)
         raise ConnectionError(f"Could not submit transaction: {last_error!r}")
 
+    async def _wait_until_visible(self, client, txid: str) -> None:  # pragma: no cover - live network
+        # The next record must spend this transaction's change, not the old UTXO: otherwise two
+        # records spend the same coin and the network keeps only one (seen live on testnet-10).
+        for _ in range(VISIBILITY_POLLS):
+            utxos = await asyncio.wait_for(
+                client.get_utxos_by_addresses({"addresses": [self.address]}), RPC_TIMEOUT_S)
+            if any(u["outpoint"]["transactionId"] == txid for u in utxos["entries"]):
+                return
+            await asyncio.sleep(VISIBILITY_POLL_S)
+        # Not raising: the transaction was accepted, and a retry would record the credit twice.
+        logger.warning("Transaction %s not visible in the UTXO set yet", txid)
+
     async def _submit_once(self, payload: bytes) -> str:  # pragma: no cover - live network only
-        from kaspa import Resolver, RpcClient, create_transactions
+        from kaspa import Address, PaymentOutput, Resolver, RpcClient, create_transactions
         client = RpcClient(resolver=Resolver(), network_id=self.network_id)
         await asyncio.wait_for(client.connect(), CONNECT_TIMEOUT_S)
         try:
@@ -248,11 +273,13 @@ class KaspaWriter:
             if not utxos["entries"]:
                 raise RuntimeError(f"Registry address {self.address} has no funds (use a testnet faucet)")
             built = create_transactions(entries=utxos["entries"], change_address=self.address,
-                                        network_id=self.network_id, payload=payload)
+                                        network_id=self.network_id, payload=payload, priority_fee=0,
+                                        outputs=[PaymentOutput(Address(self.address), SELF_OUTPUT_SOMPI)])
             txid = None
-            for pending in built["transactions"]:
+            for pending in _pending_transactions(built):
                 pending.sign([self._key])
                 txid = await asyncio.wait_for(pending.submit(client), RPC_TIMEOUT_S)
+            await self._wait_until_visible(client, txid)
             return txid
         finally:
             try:

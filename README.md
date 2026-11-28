@@ -92,7 +92,16 @@ streamlit run app.py
 In the sidebar, change a declared salary to see the incoherence detection; open
 *"What the blockchain sees"* to check that only ciphertext is public.
 
-**Offline mode**: until the registry wallet is funded with testnet KAS, records are encrypted exactly as on
+**Live on Kaspa testnet-10**: the demo customers' past credits are real, encrypted transactions, read back
+and decrypted from the chain alone:
+[Klarna](https://tn10.kaspa.stream/transactions/14e0c407b981e65e0194633db997a4bed5aa90b6ca061ade76d9b49891a52022) ·
+[Oney](https://tn10.kaspa.stream/transactions/77945f1d43fe1129133c1d6938f76fd691280c5591846d5fe32a2e000cf97e3b) ·
+[Alma](https://tn10.kaspa.stream/transactions/dcd9a42a4674859ec915d79001fe51a304fe86ea371b761b32992c9963bef830) (Karim),
+[Alma](https://tn10.kaspa.stream/transactions/317cc2ef6029014f32dc5bd5241b8960777f5b1bac4cb0304bf419fe89ff443f) (Tom).
+While seeding, two of our own records spent the same coin and the network kept only one: Kaspa's double-spend
+protection, observed live. This is the mechanism behind our roadmap item to block simultaneous credits.
+
+**Offline mode**: if the registry wallet has no testnet KAS, records are encrypted exactly as on
 Kaspa but kept in the local cache. `python registry.py address` prints the address to fund with a
 testnet-10 faucet; then run `python seed.py` and untick *Offline mode* to write real transactions.
 

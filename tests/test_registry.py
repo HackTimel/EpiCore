@@ -248,6 +248,12 @@ def test_kaspa_writer_gives_up_after_max_attempts(monkeypatch):
         writer.submit(b"x")
 
 
+def test_nothing_built_raises_instead_of_returning_no_txid():
+    with pytest.raises(RuntimeError, match="No transaction"):
+        registry._pending_transactions({"transactions": [], "summary": None})
+    assert registry._pending_transactions({"transactions": ["tx"]}) == ["tx"]
+
+
 def test_missing_env_values_give_clear_errors(monkeypatch):
     monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: None)
     monkeypatch.delenv("KASPA_PRIVATE_KEY", raising=False)
