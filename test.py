@@ -1,0 +1,2 @@
+import kaspa;
+print("ok")
