@@ -4,7 +4,8 @@ Competing "buy now, pay later" providers (Klarna, Oney, Alma…) record every BN
 **encrypted per person**. Before granting a new one, a provider reads the customer's real BNPL history
 across all providers. **Transparent rules decide; AI explains.**
 
-Hackathon "Build AI on Kaspa" — EPITA × Kaspa, 28 November 2026. Network: **Kaspa testnet-10**.
+> **Built in one day at the hackathon "Build AI on Kaspa"** (Google Developer Group EPITA × Kaspa, 28 November 2026).
+> Theme: Finance × AI on the Kaspa blockchain. Team of [N] students. Network: **Kaspa testnet-10**.
 
 ## Problem
 
@@ -73,6 +74,25 @@ explanation is used, so the demo never breaks.
 - **Covenants and ZK verification** are already in the Kaspa SDK: next step is enforcing the rule on L1.
 
 ## Demo
+
+**Karim: 3 BNPL across providers, inconsistent salary → refused with alternatives**
+
+![Karim refused](https://github.com/user-attachments/assets/d3c1bc94-eec6-449b-b185-a4a35835e6a5)
+
+**Tom: one Alma BNPL already running, asks €500 in 4x → history read from Kaspa, budget check, accepted**
+
+![Tom accepted](https://github.com/user-attachments/assets/f74621eb-c07b-4925-ae43-e8b79c1b7870)
+
+**Tom's Oney credit as stored on Kaspa testnet-10: confirmed in 587 ms, only an encrypted 242-byte payload is public**
+
+![Tom's credit record on the Kaspa explorer](https://github.com/user-attachments/assets/c343a2dd-2afc-45d7-a7da-030c585a2714)
+
+**Julie: registered in the FICP → refused immediately, no further computation**
+
+![Julie refused (FICP)](https://github.com/user-attachments/assets/d40c95f3-d0b8-40f9-bdc7-338c034263c4)
+
+### Run it
+
 
 ```powershell
 conda activate kaspa
