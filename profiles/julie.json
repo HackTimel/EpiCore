@@ -1,0 +1,7 @@
+{
+  "label": "Julie — registered in the FICP",
+  "identity": {"full_name": "Julie Moreau", "birth_date": "1990-02-14", "id_number": "JM9002144"},
+  "history": [],
+  "demo_request": {"provider": "Alma", "amount_eur": "200.00", "installments": 3,
+                   "declared_income_eur": "1800.00", "declared_expenses_eur": "1200.00"}
+}
